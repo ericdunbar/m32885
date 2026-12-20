@@ -29,11 +29,11 @@
 
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.Range;
 
 /*
@@ -48,18 +48,20 @@ import com.qualcomm.robotcore.util.Range;
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  */
 
-@TeleOp(name="Robot: Teleop POV", group="Robot")
+@TeleOp(name="Testing@Home: Teleop POV intake and shooter (m32885)", group="Robot")
 //@Disabled
-public class RobotTeleopPOV_Linear extends LinearOpMode {
+public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
     /* Declare OpMode members. */
-    public DcMotor  leftDrive   = null;
-    public DcMotor  rightDrive  = null;
-    public DcMotor  leftArm     = null;
-    public Servo    leftClaw    = null;
-    public Servo    rightClaw   = null;
+    public DcMotor lwheel = null;
+    public DcMotor rwheel = null;
+    public DcMotor shooter = null;
+    public DcMotor intake = null;
+    public CRServo blocker   = null;
 
-    double clawOffset = 0;
+    double intake_speed = 0.75;
+    double blocker_speed = 0.5;
+    double shooter_speed = 0;
 
     public static final double MID_SERVO   =  0.5 ;
     public static final double CLAW_SPEED  = 0.02 ;                 // sets rate to move servo
@@ -75,25 +77,26 @@ public class RobotTeleopPOV_Linear extends LinearOpMode {
         double max;
 
         // Define and Initialize Motors
-        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
-        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
-        leftArm    = hardwareMap.get(DcMotor.class, "left_arm");
+        lwheel = hardwareMap.get(DcMotor.class, "lwheel");
+        rwheel = hardwareMap.get(DcMotor.class, "rwheel");
+        shooter = hardwareMap.get(DcMotor.class, "shooter");
+        intake = hardwareMap.get(DcMotor.class, "intake");
 
         // To drive forward, most robots need the motor on one side to be reversed, because the axles point in opposite directions.
         // Pushing the left stick forward MUST make robot go forward. So adjust these two lines based on your first test drive.
         // Note: The settings here assume direct drive on left and right wheels.  Gear Reduction or 90 Deg drives may require direction flips
-        leftDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightDrive.setDirection(DcMotor.Direction.FORWARD);
+        lwheel.setDirection(DcMotor.Direction.REVERSE);
+        rwheel.setDirection(DcMotor.Direction.FORWARD);
 
         // If there are encoders connected, switch to RUN_USING_ENCODER mode for greater accuracy
         // leftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         // rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        // Define and initialize ALL installed servos.
-        leftClaw  = hardwareMap.get(Servo.class, "left_hand");
-        rightClaw = hardwareMap.get(Servo.class, "right_hand");
-        leftClaw.setPosition(MID_SERVO);
-        rightClaw.setPosition(MID_SERVO);
+
+//        rightClaw = hardwareMap.get(Servo.class, "shooter"); // right_hand
+        blocker = hardwareMap.get(CRServo.class, "blocker"); // left_hand
+        blocker.setDirection(CRServo.Direction.REVERSE);
+        intake.setDirection(DcMotor.Direction.FORWARD);
 
         // Send telemetry message to signify robot waiting;
         telemetry.addData(">", "Robot Ready.  Press START.");    //
@@ -109,50 +112,77 @@ public class RobotTeleopPOV_Linear extends LinearOpMode {
             // In this mode the Left stick moves the robot fwd and back, the Right stick turns left and right.
             // This way it's also easy to just drive straight, or just turn.
             drive = -gamepad1.left_stick_y;
-            turn  =  gamepad1.right_stick_x;
+            turn = gamepad1.right_stick_x;
 
             // Combine drive and turn for blended motion.
-            left  = drive + turn;
+            left = drive + turn;
+            left /= 2;
             right = drive - turn;
+            right /= 2;
 
             // Normalize the values so neither exceed +/- 1.0
             max = Math.max(Math.abs(left), Math.abs(right));
-            if (max > 1.0)
-            {
+            if (max > 1.0) {
                 left /= max;
                 right /= max;
             }
 
             // Output the safe vales to the motor drives.
-            leftDrive.setPower(left);
-            rightDrive.setPower(right);
+            lwheel.setPower(left);
+            rwheel.setPower(right);
 
             // Use gamepad left & right Bumpers to open and close the claw
             if (gamepad1.right_bumper)
-                clawOffset += CLAW_SPEED;
+                intake_speed += 0.02;
             else if (gamepad1.left_bumper)
-                clawOffset -= CLAW_SPEED;
+                intake_speed -= 0.02;
+
 
             // Move both servos to new position.  Assume servos are mirror image of each other.
-            clawOffset = Range.clip(clawOffset, -0.5, 0.5);
-            leftClaw.setPosition(MID_SERVO + clawOffset);
-            rightClaw.setPosition(MID_SERVO - clawOffset);
+            intake_speed = Range.clip(intake_speed, 0, 0.9);
+
+            if (gamepad1.x)
+                intake.setPower(intake_speed);
+            else if (gamepad1.b)
+                intake.setPower(-intake_speed);
+            else
+                intake.setPower(0.0);
 
             // Use gamepad buttons to move arm up (Y) and down (A)
             if (gamepad1.y)
-                leftArm.setPower(ARM_UP_POWER);
-            else if (gamepad1.a)
-                leftArm.setPower(ARM_DOWN_POWER);
+                shooter.setPower(0.56);
             else
-                leftArm.setPower(0.0);
+                shooter.setPower(0.0);
+
+            // Use gamepad left & right Bumpers to open and close the claw
+            if (gamepad1.dpad_left)
+                blocker_speed -= 0.02;
+            else if (gamepad1.dpad_right)
+                blocker_speed += 0.02;
+
+
+            // Move both servos to new position.  Assume servos are mirror image of each other.
+            blocker_speed = Range.clip(blocker_speed, 0, 1);
+
+
+            if (gamepad1.dpad_down) {
+                blocker.setDirection(CRServo.Direction.FORWARD);
+                blocker.setPower(blocker_speed);
+            } else if (gamepad1.dpad_up)
+            {
+                blocker.setDirection(CRServo.Direction.REVERSE);
+                blocker.setPower(blocker_speed);
+            }
+            else
+                blocker.setPower(0);
 
             // Send telemetry message to signify robot running;
-            telemetry.addData("claw",  "Offset = %.2f", clawOffset);
+            telemetry.addData("intake",  "Speed = %.2f", intake_speed);
             telemetry.addData("left",  "%.2f", left);
             telemetry.addData("right", "%.2f", right);
+            telemetry.addData("feeder (blocker)", "%.2f", blocker_speed);
             telemetry.update();
 
-            // Pace this loop so jaw action is reasonable speed.
             sleep(50);
         }
     }

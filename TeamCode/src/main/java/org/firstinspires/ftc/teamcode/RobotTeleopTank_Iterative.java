@@ -49,7 +49,7 @@ import com.qualcomm.robotcore.util.Range;
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  */
 
-@TeleOp(name="Robot: Teleop Tank", group="Robot")
+@TeleOp(name="Robot: Teleop Tank (m32885)", group="Robot")
 //@Disabled
 public class RobotTeleopTank_Iterative extends OpMode{
 
@@ -73,9 +73,9 @@ public class RobotTeleopTank_Iterative extends OpMode{
     @Override
     public void init() {
         // Define and Initialize Motors
-        leftDrive  = hardwareMap.get(DcMotor.class, "left_drive");
-        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
-        leftArm    = hardwareMap.get(DcMotor.class, "left_arm");
+        leftDrive  = hardwareMap.get(DcMotor.class, "lwheel");
+        rightDrive = hardwareMap.get(DcMotor.class, "rwheel");
+        leftArm    = hardwareMap.get(DcMotor.class, "shooter");
 
         // To drive forward, most robots need the motor on one side to be reversed, because the axles point in opposite directions.
         // Pushing the left and right sticks forward MUST make robot go forward. So adjust these two lines based on your first test drive.
@@ -88,8 +88,8 @@ public class RobotTeleopTank_Iterative extends OpMode{
         // rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         // Define and initialize ALL installed servos.
-        leftClaw  = hardwareMap.get(Servo.class, "left_hand");
-        rightClaw = hardwareMap.get(Servo.class, "right_hand");
+        leftClaw  = hardwareMap.get(Servo.class, "intake"); // left_hand
+        rightClaw = hardwareMap.get(Servo.class, "shooter"); // right_hand
         leftClaw.setPosition(MID_SERVO);
         rightClaw.setPosition(MID_SERVO);
 
