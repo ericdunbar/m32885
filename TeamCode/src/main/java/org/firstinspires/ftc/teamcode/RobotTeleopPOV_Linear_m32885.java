@@ -33,7 +33,6 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.Range;
 
 /*
@@ -48,7 +47,7 @@ import com.qualcomm.robotcore.util.Range;
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  */
 
-@TeleOp(name="Testing@Home: Teleop POV intake and shooter (m32885)", group="Robot")
+@TeleOp(name="Testing@Home: Teleop POV intake and shooter (m32885; linear)", group="Robot")
 //@Disabled
 public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
@@ -57,16 +56,13 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
     public DcMotor rwheel = null;
     public DcMotor shooter = null;
     public DcMotor intake = null;
-    public CRServo blocker   = null;
+    public CRServo transfer = null;
 
     double intake_speed = 0.75;
-    double blocker_speed = 0.5;
-    double shooter_speed = 0;
+    double transfer_speed = 0.5;
+    double shooter_power = 0.0;
+    double shooter_runtime = 0;
 
-    public static final double MID_SERVO   =  0.5 ;
-    public static final double CLAW_SPEED  = 0.02 ;                 // sets rate to move servo
-    public static final double ARM_UP_POWER    =  0.45 ;
-    public static final double ARM_DOWN_POWER  = -0.45 ;
 
     @Override
     public void runOpMode() {
@@ -84,18 +80,18 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
         // To drive forward, most robots need the motor on one side to be reversed, because the axles point in opposite directions.
         // Pushing the left stick forward MUST make robot go forward. So adjust these two lines based on your first test drive.
-        // Note: The settings here assume direct drive on left and right wheels.  Gear Reduction or 90 Deg drives may require direction flips
+        // Note: The default settings assume direct drive on left and right wheels.
         lwheel.setDirection(DcMotor.Direction.REVERSE);
         rwheel.setDirection(DcMotor.Direction.FORWARD);
 
         // If there are encoders connected, switch to RUN_USING_ENCODER mode for greater accuracy
-        // leftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        // rightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        // lwheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        // rwheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
 
-//        rightClaw = hardwareMap.get(Servo.class, "shooter"); // right_hand
-        blocker = hardwareMap.get(CRServo.class, "blocker"); // left_hand
-        blocker.setDirection(CRServo.Direction.REVERSE);
+        transfer = hardwareMap.get(CRServo.class, "blocker");
+        transfer.setDirection(CRServo.Direction.REVERSE);
+
         intake.setDirection(DcMotor.Direction.FORWARD);
 
         // Send telemetry message to signify robot waiting;
@@ -115,6 +111,7 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             turn = gamepad1.right_stick_x;
 
             // Combine drive and turn for blended motion.
+            // TODO adjust /= 2 for competition and advanced training
             left = drive + turn;
             left /= 2;
             right = drive - turn;
@@ -131,16 +128,20 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             lwheel.setPower(left);
             rwheel.setPower(right);
 
-            // Use gamepad left & right Bumpers to open and close the claw
+            // Use gamepad left & right Bumpers to change the intake speed for testing purposes
             if (gamepad1.right_bumper)
                 intake_speed += 0.02;
             else if (gamepad1.left_bumper)
                 intake_speed -= 0.02;
 
 
-            // Move both servos to new position.  Assume servos are mirror image of each other.
+            // Limit intake_speed value to a valid value;
             intake_speed = Range.clip(intake_speed, 0, 0.9);
 
+            // TODO currently we assume same speed for intake as outtake. This doesn't make sense.
+            // TODO You likely don't want your outtake ball to go flying off
+
+            // Activate intake or outtake, if desired
             if (gamepad1.x)
                 intake.setPower(intake_speed);
             else if (gamepad1.b)
@@ -148,41 +149,55 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             else
                 intake.setPower(0.0);
 
-            // Use gamepad buttons to move arm up (Y) and down (A)
-            if (gamepad1.y)
-                shooter.setPower(0.56);
-            else
-                shooter.setPower(0.0);
 
-            // Use gamepad left & right Bumpers to open and close the claw
+            // Turn shooter on or off
+            if (gamepad1.y) {
+                if (shooter_power > 0.0) {
+                    shooter.setPower(0.0);
+                    shooter_runtime = 0;
+                }
+                else {
+                    shooter.setPower(0.56);
+                    shooter_runtime = 0;
+                }
+            }
+
+            shooter_runtime -= 1;
+
+            if (shooter_runtime < 300)
+                shooter_power = 0.0;
+
+            shooter.setPower(shooter_power);
+
+            // Use dpad left & right to adjust the transfer/feeder servo speed
             if (gamepad1.dpad_left)
-                blocker_speed -= 0.02;
+                transfer_speed -= 0.02;
             else if (gamepad1.dpad_right)
-                blocker_speed += 0.02;
+                transfer_speed += 0.02;
 
-
-            // Move both servos to new position.  Assume servos are mirror image of each other.
-            blocker_speed = Range.clip(blocker_speed, 0, 1);
-
+            // set transfer_speed to a legal value
+            transfer_speed = Range.clip(transfer_speed, 0, 1);
 
             if (gamepad1.dpad_down) {
-                blocker.setDirection(CRServo.Direction.FORWARD);
-                blocker.setPower(blocker_speed);
-            } else if (gamepad1.dpad_up)
+                transfer.setDirection(CRServo.Direction.FORWARD);
+                transfer.setPower(transfer_speed);
+            }
+            else if (gamepad1.dpad_up)
             {
-                blocker.setDirection(CRServo.Direction.REVERSE);
-                blocker.setPower(blocker_speed);
+                transfer.setDirection(CRServo.Direction.REVERSE);
+                transfer.setPower(transfer_speed);
             }
             else
-                blocker.setPower(0);
+                transfer.setPower(0);
 
             // Send telemetry message to signify robot running;
             telemetry.addData("intake",  "Speed = %.2f", intake_speed);
             telemetry.addData("left",  "%.2f", left);
             telemetry.addData("right", "%.2f", right);
-            telemetry.addData("feeder (blocker)", "%.2f", blocker_speed);
+            telemetry.addData("feeder (blocker)", "%.2f", transfer_speed);
             telemetry.update();
 
+            // TODO change to Iterative (SDK-based) approach--no blocking of threads using sleep!!!
             sleep(50);
         }
     }
