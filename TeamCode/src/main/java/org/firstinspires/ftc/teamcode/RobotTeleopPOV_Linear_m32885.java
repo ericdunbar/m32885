@@ -44,9 +44,6 @@ import com.qualcomm.robotcore.util.Range;
  * In this mode the left stick moves the robot FWD and back, the Right stick turns left and right.
  * It raises and lowers the arm using the Gamepad Y and A buttons respectively.
  * It also opens and closes the claws slowly using the left and right Bumper buttons.
- *
- * Use Android Studio to Copy this Class, and Paste it into your team's code folder with a new name.
- * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  */
 
 @TeleOp(name="Testing@Home: Teleop POV intake and shooter (m32885; linear)", group="Robot")
@@ -69,8 +66,29 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
     double intake_speed = 0.75;
     double transfer_speed = 1.0;
-    double shooterVelocityRPM = 2200;
+    double shooterVelocityRPM = 2440;
     double shooter_runtime = 0;
+
+    /* -------------------------------------------------------------------------
+     * GAMEPAD CONTROL MAPPINGS
+     * Change button and joystick assignments here in one location.
+     * ------------------------------------------------------------------------- */
+    private double getDriveInput() { return -gamepad1.left_stick_y; }
+    private double getTurnInput() { return -gamepad1.left_stick_x; }
+
+    private boolean isIntakeSpeedUpPressed() { return gamepad1.dpad_up; }
+    private boolean isIntakeSpeedDownPressed() { return gamepad1.dpad_down; }
+
+    private boolean isIntakePressed() { return gamepad1.a; }
+    private boolean isOuttakePressed() { return gamepad1.b; }
+
+    private boolean isShooterTogglePressed() { return gamepad1.right_trigger > 0.05; }
+
+    private boolean isShooterSpeedDownPressed() { return gamepad1.dpad_left; }
+    private boolean isShooterSpeedUpPressed() { return gamepad1.dpad_right; }
+
+    private boolean isTransferForwardPressed() { return gamepad1.left_trigger > 0.05; }
+    private boolean isTransferReversePressed() { return gamepad1.left_bumper; }
 
 
     @Override
@@ -124,8 +142,8 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             // Run wheels in POV mode (note: The joystick goes negative when pushed forward, so negate it)
             // In this mode the Left stick moves the robot fwd and back, the Right stick turns left and right.
             // This way it's also easy to just drive straight, or just turn.
-            drive = -gamepad1.left_stick_y;
-            turn = -gamepad1.left_stick_x;
+            drive = getDriveInput();
+            turn = getTurnInput();
 
             // Combine drive and turn for blended motion.
             // TODO adjust /= 2 for competition and advanced training
@@ -158,19 +176,19 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             // gamepad1.right_bumper, gamepad1.x, gamepad1.b
 
             // change the intake speed for testing purposes
-            if (gamepad1.dpad_up)
+            if (isIntakeSpeedUpPressed())
                 intake_speed += 0.02;
-            else if (gamepad1.dpad_down)
+            else if (isIntakeSpeedDownPressed())
                 intake_speed -= 0.02;
 
             // limit intake_speed value to a valid value;
             intake_speed = Range.clip(intake_speed, 0, 0.9);
 
             // Activate intake or outtake, if desired
-            if (gamepad1.a)
+            if (isIntakePressed())
                 // intake
                 intake.setPower(intake_speed);
-            else if (gamepad1.b)
+            else if (isOuttakePressed())
                 // outtake
                 intake.setPower(-intake_speed / 2);
             else
@@ -178,7 +196,7 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
 
             // Turn shooter on or off
-            if (gamepad1.right_bumper && shooter_runtime < -4) {
+            if (isShooterTogglePressed() && shooter_runtime < -4) {
                 if (shooter.getPower() > 0.0) {
                     shooter.setVelocity(0);
                 }
@@ -196,10 +214,10 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
 
             // Use dpad left & right to adjust the shooter speed
-            if (gamepad1.dpad_left || gamepad1.dpad_right) {
-                if (gamepad1.dpad_left) {
+            if (isShooterSpeedDownPressed() || isShooterSpeedUpPressed()) {
+                if (isShooterSpeedDownPressed()) {
                     shooterVelocityRPM -= 20;
-                } else if (gamepad1.dpad_right) {
+                } else if (isShooterSpeedUpPressed()) {
                     shooterVelocityRPM += 20;
                 }
 
@@ -208,14 +226,14 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
                     shooter.setVelocity(shooterVelocityRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
             }
-            if (gamepad1.left_bumper) {
+            if (isTransferForwardPressed()) {
                 transfer.setDirection(CRServo.Direction.FORWARD);
                 transfer.setPower(transfer_speed);
             }
-            else if (gamepad1.left_trigger > 0.05)
+            else if (isTransferReversePressed())
             {
                 transfer.setDirection(CRServo.Direction.REVERSE);
-                transfer.setPower(transfer_speed * gamepad1.left_trigger);
+                transfer.setPower(transfer_speed);
             }
             else
                 transfer.setPower(0);
@@ -233,7 +251,7 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             telemetry.addData("shooter.getVelocity()", "%.1f ticks/s", shooter.getVelocity());
             telemetry.addData("shooter.getPower()", "%.2f", shooter.getPower());
             telemetry.addData("shooter.getCurrentPosition()", "%d", shooter.getCurrentPosition());
-            telemetry.addData("runtime", runtime.toString());
+            telemetry.addData("runtime v3", runtime.toString());
 
             telemetry.update();
 
