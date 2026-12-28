@@ -258,6 +258,7 @@ public class ConceptAprilTagLocalization extends LinearOpMode {
             // source: https://crocodocs.crimsoncrocs.org/docs/sensors-and-vision/visionportal/apriltag-detection
 
             if (detection instanceof AprilTagSingleDetection) {
+                telemetry.addLine("SINGLE DETECTION****THIS IS A PROBLEM");
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 telemetry.addData("Single tag ID", single.id);
                 if (single.metadata != null) {
