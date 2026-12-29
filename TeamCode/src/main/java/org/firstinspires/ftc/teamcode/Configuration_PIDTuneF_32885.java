@@ -188,13 +188,13 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
             boolean allWithin25 = !rpmSamples.isEmpty();
             for (RpmSample sample : rpmSamples) {
                 sumRPM += sample.rpm;
-                if (abs(sample.rpm - shooterRPM) > 25.0) {
+                if (abs(sample.rpm - shooterRPM) > 40) {
                     allWithin25 = false;
                 }
             }
             double movingAverageRPM = rpmSamples.isEmpty() ? actualRPM : (sumRPM / rpmSamples.size());
 
-            if (shooter.getPower() > 0.0 && abs(movingAverageRPM - shooterRPM) <= 50.0 && allWithin25 && timeAtSuccess.isEmpty()) {
+            if (shooter.getPower() > 0.0 && abs(movingAverageRPM - shooterRPM) <= 40.0 && allWithin25 && timeAtSuccess.isEmpty()) {
                 timeAtSuccess = String.format(Locale.US, "%.2f s", currentTime);
             }
 
