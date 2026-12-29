@@ -37,7 +37,7 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
     static final double SHOOTER_TICKS_PER_REV = 28.0;
     static final double MAX_SHOOTER_RPM = 3000.0;
 
-    double shooterVelocityRPM = 2440;
+    double shooterRPM = 2440;
     double shooter_runtime = 0;
 
 
@@ -123,7 +123,7 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
                     shooter.setVelocity(0);
                 }
                 else {
-                    shooter.setVelocity(shooterVelocityRPM * SHOOTER_TICKS_PER_REV / 60.0);
+                    shooter.setVelocity(shooterRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
                 runtime.reset();
                 rpmSamples.clear();
@@ -134,14 +134,14 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
             // Use dpad left & right to adjust the shooter speed
             if (isShooterSpeedDownPressed() || isShooterSpeedUpPressed()) {
                 if (isShooterSpeedDownPressed()) {
-                    shooterVelocityRPM -= 1;
+                    shooterRPM -= 1;
                 } else if (isShooterSpeedUpPressed()) {
-                    shooterVelocityRPM += 1;
+                    shooterRPM += 1;
                 }
 
-                shooterVelocityRPM = Range.clip(shooterVelocityRPM, 0, MAX_SHOOTER_RPM);
+                shooterRPM = Range.clip(shooterRPM, 0, MAX_SHOOTER_RPM);
                 if (shooter.getPower() > 0.0) {
-                    shooter.setVelocity(shooterVelocityRPM * SHOOTER_TICKS_PER_REV / 60.0);
+                    shooter.setVelocity(shooterRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
             }
 
@@ -170,7 +170,8 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
             }
 
             double fValue = getFPressed();
-            if (abs(fValue) > 0.1) {NEW_F += fValue;}
+            if (abs(fValue) > 0.1) {NEW_F += fValue / 10;}
+            NEW_F = Range.clip(NEW_F, 0, 50);
 
             // Calculate actual RPM from DcMotorEx getVelocity() (returns ticks/sec)
             double actualRPM = shooter.getVelocity() * 60.0 / SHOOTER_TICKS_PER_REV;
@@ -184,12 +185,16 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
             }
 
             double sumRPM = 0;
+            boolean allWithin25 = !rpmSamples.isEmpty();
             for (RpmSample sample : rpmSamples) {
                 sumRPM += sample.rpm;
+                if (abs(sample.rpm - shooterRPM) > 25.0) {
+                    allWithin25 = false;
+                }
             }
             double movingAverageRPM = rpmSamples.isEmpty() ? actualRPM : (sumRPM / rpmSamples.size());
 
-            if (shooter.getPower() > 0.0 && abs(movingAverageRPM - shooterVelocityRPM) <= 50.0 && timeAtSuccess.isEmpty()) {
+            if (shooter.getPower() > 0.0 && abs(movingAverageRPM - shooterRPM) <= 50.0 && allWithin25 && timeAtSuccess.isEmpty()) {
                 timeAtSuccess = String.format(Locale.US, "%.2f s", currentTime);
             }
 
@@ -201,7 +206,7 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
             telemetry.addData("P,I,D,F (modified) : ", "%.04f, %.04f, %.04f, %.04f",
                     pidfModified.p, pidfModified.i, pidfModified.d, pidfModified.f);
 
-            telemetry.addData("shooter_RPM_setting", "%.0f RPM", shooterVelocityRPM);
+            telemetry.addData("shooter_RPM_setting", "%.0f RPM", shooterRPM);
             telemetry.addData("shooter_RPM_actual", "%.0f RPM", actualRPM);
             telemetry.addData("shooter_RPM_moving_avg", "%.0f RPM", movingAverageRPM);
             telemetry.addData("time to RPM", timeAtSuccess);
@@ -211,14 +216,13 @@ public class Configuration_PIDTuneF_32885 extends LinearOpMode {
 
             telemetry.update();
 
-            if (forcePIDToUpdate() && isPIDReady) {
+            if (forcePIDToUpdate()) {
                 // change coefficients
                 PIDFCoefficients pidfNew = new PIDFCoefficients(NEW_P, NEW_I, NEW_D, NEW_F);
                 motorControllerEx.setPIDFCoefficients(motorIndex, DcMotor.RunMode.RUN_USING_ENCODER, pidfNew);
 
                 // Re-read coefficients and verify change.
                 pidfModified = motorControllerEx.getPIDFCoefficients(motorIndex, DcMotor.RunMode.RUN_USING_ENCODER);
-                isPIDReady = false;
             }
         }
     }
