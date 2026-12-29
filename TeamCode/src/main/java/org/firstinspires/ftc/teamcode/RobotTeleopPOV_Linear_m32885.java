@@ -29,6 +29,8 @@
 
 package org.firstinspires.ftc.teamcode;
 
+import static java.lang.Math.abs;
+
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -38,6 +40,10 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
+
+import java.util.LinkedList;
+import java.util.Locale;
+import java.util.Queue;
 
 /*
  * This OpMode executes a POV Game style Teleop for a direct drive robot
@@ -64,13 +70,23 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
     double intakeSpeed = 0.75;
     double transferSpeed = 1.0;
-    double shooterRPM = 2440;
+    double shooterRPM = 2660;
     double shooterRuntime = 0;
 
     public static double NEW_P = 8.2;
     public static double NEW_I = 0.56;
     public static double NEW_D = 0.0;
     public static final double NEW_F = 0.0;
+
+    private static class RpmSample {
+        final double timestamp;
+        final double rpm;
+
+        RpmSample(double timestamp, double rpm) {
+            this.timestamp = timestamp;
+            this.rpm = rpm;
+        }
+    }
 
 
     /* -------------------------------------------------------------------------
@@ -150,6 +166,9 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
         // Wait for the game to start (driver presses START)
         waitForStart();
 
+        Queue<RpmSample> rpmSamples = new LinkedList<>();
+        String timeAtSuccess = "";
+
         // run until the end of the match (driver presses STOP)
         while (opModeIsActive()) {
 
@@ -206,6 +225,7 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
                     shooter.setVelocity(shooterRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
                 shooterRuntime = 0;
+                runtime.reset();
             }
 
             shooterRuntime -= 1;
@@ -244,22 +264,52 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             // Calculate actual RPM from DcMotorEx getVelocity() (returns ticks/sec)
             double actualRPM = shooter.getVelocity() * 60.0 / SHOOTER_TICKS_PER_REV;
 
+            double currentTime = runtime.seconds();
+            rpmSamples.add(new RpmSample(currentTime, actualRPM));
+            RpmSample head = rpmSamples.peek();
+            while (head != null && (currentTime - head.timestamp) > 0.2) {
+                rpmSamples.poll();
+                head = rpmSamples.peek();
+            }
+
+            double sumRPM = 0;
+            boolean allWithin25 = !rpmSamples.isEmpty();
+            for (RpmSample sample : rpmSamples) {
+                sumRPM += sample.rpm;
+                if (abs(sample.rpm - shooterRPM) > 40) {
+                    allWithin25 = false;
+                }
+            }
+            double movingAverageRPM = rpmSamples.isEmpty() ? actualRPM : (sumRPM / rpmSamples.size());
+
+            if (shooter.getPower() > 0.0 && abs(movingAverageRPM - shooterRPM) <= 40.0 && allWithin25 && timeAtSuccess.isEmpty()) {
+                timeAtSuccess = String.format(Locale.US, "%.2f s", currentTime);
+            }
+
+
             // Send telemetry message to signify robot running;
             telemetry.addData("intake",  "Speed = %.2f", intakeSpeed);
             telemetry.addData("left",  "%.2f", left);
             telemetry.addData("right", "%.2f", right);
             telemetry.addData("feeder (blocker)", "%.2f", transferSpeed);
-            telemetry.addData("shooter_RPM_setting", "%.0f RPM", shooterRPM);
-            telemetry.addData("shooter_RPM_actual", "%.0f RPM", actualRPM);
-            telemetry.addData("shooter.getVelocity()", "%.1f ticks/s", shooter.getVelocity());
-            telemetry.addData("shooter.getPower()", "%.2f", shooter.getPower());
-            telemetry.addData("shooter.getCurrentPosition()", "%d", shooter.getCurrentPosition());
-            telemetry.addData("runtime v3", runtime.toString());
+            telemetry.addLine("Shooter:");
+            telemetry.addData("            shooterRPM (goal)", "%.0f RPM", shooterRPM);
+            telemetry.addData("           actualRPM (actual)", "%.0f RPM", actualRPM);
+            telemetry.addData("        shooter.getVelocity()", "%.1f ticks/s", shooter.getVelocity());
+            telemetry.addData("           shooter.getPower()", "%.2f", shooter.getPower());
+            telemetry.addData(" shooter.getCurrentPosition()", "%d", shooter.getCurrentPosition());
+            telemetry.addData("       shooter_RPM_moving_avg", "%.0f RPM", movingAverageRPM);
+            telemetry.addData("                  time to RPM", timeAtSuccess);
+            telemetry.addLine();
+            telemetry.addData("P,I,D,F      (RAW) : ", "%.04f, %.04f, %.04f, %.04f",
+                    NEW_P, NEW_I, NEW_D, NEW_F);
+            telemetry.addData("Runtime (sec)", "%.01f", runtime.seconds());
+
 
             telemetry.update();
 
             // TODO change to Iterative (SDK-based) approach--no blocking of threads using sleep!!!
-            sleep(50);
+             sleep(50);
         }
     }
 }

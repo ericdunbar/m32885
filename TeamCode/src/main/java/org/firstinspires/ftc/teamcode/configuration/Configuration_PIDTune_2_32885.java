@@ -1,6 +1,6 @@
 // Source: https://ftc-docs.firstinspires.org/en/latest/programming_resources/shared/pidf_coefficients/pidf-coefficients.html#changing-pidf-coefficients
 
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.configuration;
 
 import static java.lang.Math.abs;
 
