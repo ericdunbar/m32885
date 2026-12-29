@@ -32,18 +32,16 @@ package org.firstinspires.ftc.teamcode;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorControllerEx;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /*
  * This OpMode executes a POV Game style Teleop for a direct drive robot
  * The code is structured as a LinearOpMode
- *
- * In this mode the left stick moves the robot FWD and back, the Right stick turns left and right.
- * It raises and lowers the arm using the Gamepad Y and A buttons respectively.
- * It also opens and closes the claws slowly using the left and right Bumper buttons.
  */
 
 @TeleOp(name="Testing@Home: Teleop POV intake and shooter (m32885; linear)", group="Robot")
@@ -51,8 +49,8 @@ import com.qualcomm.robotcore.util.Range;
 public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
 
     /* Declare OpMode members. */
-    public DcMotor lwheel = null;
-    public DcMotor rwheel = null;
+    public DcMotor leftWheel = null;
+    public DcMotor rightWheel = null;
     public DcMotorEx shooter = null;
     public DcMotor intake = null;
     public CRServo transfer = null;
@@ -64,10 +62,16 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
     static final double SHOOTER_TICKS_PER_REV = 28.0;
     static final double MAX_SHOOTER_RPM = 3000.0;
 
-    double intake_speed = 0.75;
-    double transfer_speed = 1.0;
-    double shooterVelocityRPM = 2440;
-    double shooter_runtime = 0;
+    double intakeSpeed = 0.75;
+    double transferSpeed = 1.0;
+    double shooterRPM = 2440;
+    double shooterRuntime = 0;
+
+    public static double NEW_P = 8.2;
+    public static double NEW_I = 0.56;
+    public static double NEW_D = 0.0;
+    public static final double NEW_F = 0.0;
+
 
     /* -------------------------------------------------------------------------
      * GAMEPAD CONTROL MAPPINGS
@@ -102,13 +106,9 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
         runtime.reset();
 
         // Define and Initialize Motors
-        lwheel = hardwareMap.get(DcMotor.class, "lwheel");
-        rwheel = hardwareMap.get(DcMotor.class, "rwheel");
-        shooter = (DcMotorEx) hardwareMap.get(DcMotor.class, "shooter");
+        leftWheel = hardwareMap.get(DcMotor.class, "lwheel");
+        rightWheel = hardwareMap.get(DcMotor.class, "rwheel");
         intake = hardwareMap.get(DcMotor.class, "intake");
-
-        shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         // https://javadoc.io/static/org.firstinspires.ftc/RobotCore/8.1.1/com/qualcomm/robotcore/hardware/DcMotor.RunMode.html
         // https://ftc-docs.firstinspires.org/en/latest/tech_tips/tech-tips/tech-tip-motor-modes/tech-tip-motor-modes.html
@@ -116,8 +116,8 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
         // To drive forward, most robots need the motor on one side to be reversed, because the axles point in opposite directions.
         // Pushing the left stick forward MUST make robot go forward. So adjust these two lines based on your first test drive.
         // Note: The default settings assume direct drive on left and right wheels.
-        lwheel.setDirection(DcMotor.Direction.REVERSE);
-        rwheel.setDirection(DcMotor.Direction.FORWARD);
+        leftWheel.setDirection(DcMotor.Direction.REVERSE);
+        rightWheel.setDirection(DcMotor.Direction.FORWARD);
 
         // If there are encoders connected, switch to RUN_USING_ENCODER mode for greater accuracy
         // lwheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -128,6 +128,20 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
         transfer.setDirection(CRServo.Direction.REVERSE);
 
         intake.setDirection(DcMotor.Direction.FORWARD);
+
+        shooter = (DcMotorEx) hardwareMap.get(DcMotor.class, "shooter");
+        shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        // Get a reference to the motor controller and cast it as an extended functionality controller.
+        // We assume it's a REV Robotics Control Hub or REV Robotics Expansion Hub, which supports the extended controller functions.
+        DcMotorControllerEx motorControllerEx = (DcMotorControllerEx) shooter.getController();
+
+        // Get the port number of our configured motor.
+        int motorIndex = ((DcMotorEx) shooter).getPortNumber();
+
+        PIDFCoefficients pidfNew = new PIDFCoefficients(NEW_P, NEW_I, NEW_D, NEW_F);
+        motorControllerEx.setPIDFCoefficients(motorIndex, DcMotor.RunMode.RUN_USING_ENCODER, pidfNew);
 
         // Send telemetry message to signify robot waiting;
         telemetry.addData(">", "Robot Ready.  Press START.");    //
@@ -160,55 +174,43 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             }
 
             // Output the safe vales to the motor drives.
-            lwheel.setPower(left);
-            rwheel.setPower(right);
-
-    /*
-    Left joystick drive & turn
-    LB feeding
-    RB shooting
-    BOTTOMOFFOUR intake
-     Y
-    X B
-     A
-     dpad: intake speed UD, shooter speed, LR
-     */
-            // gamepad1.right_bumper, gamepad1.x, gamepad1.b
+            leftWheel.setPower(left);
+            rightWheel.setPower(right);
 
             // change the intake speed for testing purposes
             if (isIntakeSpeedUpPressed())
-                intake_speed += 0.02;
+                intakeSpeed += 0.02;
             else if (isIntakeSpeedDownPressed())
-                intake_speed -= 0.02;
+                intakeSpeed -= 0.02;
 
             // limit intake_speed value to a valid value;
-            intake_speed = Range.clip(intake_speed, 0, 0.9);
+            intakeSpeed = Range.clip(intakeSpeed, 0, 0.9);
 
             // Activate intake or outtake, if desired
             if (isIntakePressed())
                 // intake
-                intake.setPower(intake_speed);
+                intake.setPower(intakeSpeed);
             else if (isOuttakePressed())
                 // outtake
-                intake.setPower(-intake_speed / 2);
+                intake.setPower(-intakeSpeed / 1.5);
             else
                 intake.setPower(0.0);
 
 
             // Turn shooter on or off
-            if (isShooterTogglePressed() && shooter_runtime < -4) {
+            if (isShooterTogglePressed() && shooterRuntime < -4) {
                 if (shooter.getPower() > 0.0) {
                     shooter.setVelocity(0);
                 }
                 else {
-                    shooter.setVelocity(shooterVelocityRPM * SHOOTER_TICKS_PER_REV / 60.0);
+                    shooter.setVelocity(shooterRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
-                shooter_runtime = 0;
+                shooterRuntime = 0;
             }
 
-            shooter_runtime -= 1;
+            shooterRuntime -= 1;
 
-            if (shooter_runtime < -600) {
+            if (shooterRuntime < -600) {
                 shooter.setVelocity(0);
             }
 
@@ -216,24 +218,25 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             // Use dpad left & right to adjust the shooter speed
             if (isShooterSpeedDownPressed() || isShooterSpeedUpPressed()) {
                 if (isShooterSpeedDownPressed()) {
-                    shooterVelocityRPM -= 20;
+                    shooterRPM -= 20;
                 } else if (isShooterSpeedUpPressed()) {
-                    shooterVelocityRPM += 20;
+                    shooterRPM += 20;
                 }
 
-                shooterVelocityRPM = Range.clip(shooterVelocityRPM, 0, MAX_SHOOTER_RPM);
+                shooterRPM = Range.clip(shooterRPM, 0, MAX_SHOOTER_RPM);
                 if (shooter.getPower() > 0.0) {
-                    shooter.setVelocity(shooterVelocityRPM * SHOOTER_TICKS_PER_REV / 60.0);
+                    shooter.setVelocity(shooterRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
             }
+
             if (isTransferForwardPressed()) {
                 transfer.setDirection(CRServo.Direction.FORWARD);
-                transfer.setPower(transfer_speed);
+                transfer.setPower(transferSpeed);
             }
             else if (isTransferReversePressed())
             {
                 transfer.setDirection(CRServo.Direction.REVERSE);
-                transfer.setPower(transfer_speed);
+                transfer.setPower(transferSpeed);
             }
             else
                 transfer.setPower(0);
@@ -242,11 +245,11 @@ public class RobotTeleopPOV_Linear_m32885 extends LinearOpMode {
             double actualRPM = shooter.getVelocity() * 60.0 / SHOOTER_TICKS_PER_REV;
 
             // Send telemetry message to signify robot running;
-            telemetry.addData("intake",  "Speed = %.2f", intake_speed);
+            telemetry.addData("intake",  "Speed = %.2f", intakeSpeed);
             telemetry.addData("left",  "%.2f", left);
             telemetry.addData("right", "%.2f", right);
-            telemetry.addData("feeder (blocker)", "%.2f", transfer_speed);
-            telemetry.addData("shooter_RPM_setting", "%.0f RPM", shooterVelocityRPM);
+            telemetry.addData("feeder (blocker)", "%.2f", transferSpeed);
+            telemetry.addData("shooter_RPM_setting", "%.0f RPM", shooterRPM);
             telemetry.addData("shooter_RPM_actual", "%.0f RPM", actualRPM);
             telemetry.addData("shooter.getVelocity()", "%.1f ticks/s", shooter.getVelocity());
             telemetry.addData("shooter.getPower()", "%.2f", shooter.getPower());

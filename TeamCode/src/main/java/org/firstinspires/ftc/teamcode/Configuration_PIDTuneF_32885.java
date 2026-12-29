@@ -13,6 +13,10 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import java.util.LinkedList;
+import java.util.Locale;
+import java.util.Queue;
+
 /**
  * Created by Tom on 9/26/17.  Updated 9/24/2021 for PIDF.
  * Updated 12/24/2026 for 32885.
@@ -21,8 +25,8 @@ import com.qualcomm.robotcore.util.Range;
  * PIDF-related functions of the DcMotorControllerEx class.
  */
 
-@Autonomous(name="Concept: Change PIDF Controller", group = "Concept")
-public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
+@Autonomous(name="Concept: Tune F Controller", group = "Concept")
+public class Configuration_PIDTuneF_32885 extends LinearOpMode {
 
     // our DC motor
     DcMotor motorShooter;
@@ -37,10 +41,21 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
     double shooter_runtime = 0;
 
 
-    public static double NEW_P = 8.2;
-    public static double NEW_I = 0.56;
-    public static double NEW_D = 0.0;
-    public static final double NEW_F = 0.0;
+    public static double NEW_P = 1.3;
+    public static double NEW_I = 0;
+    public static double NEW_D = 0;
+    public static double NEW_F = 13.43; // 2440 vMax translates to 5229 RPM
+
+    private static class RpmSample {
+        final double timestamp;
+        final double rpm;
+
+        RpmSample(double timestamp, double rpm) {
+            this.timestamp = timestamp;
+            this.rpm = rpm;
+        }
+    }
+
     // These values are for illustration only; they must be set
     // and adjusted for each motor based on its planned usage.
 
@@ -53,6 +68,7 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
 
     private boolean isDUpPressed() { return gamepad1.a; }
     private boolean isDDownPressed() { return gamepad1.b; }
+    private double getFPressed() { return gamepad1.right_stick_y; }
 
     private boolean isShooterTogglePressed() { return gamepad1.right_trigger > 0.05; }
 
@@ -96,6 +112,8 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
         // Re-read coefficients and verify change.
         PIDFCoefficients pidfModified = motorControllerEx.getPIDFCoefficients(motorIndex, DcMotor.RunMode.RUN_USING_ENCODER);
 
+        Queue<RpmSample> rpmSamples = new LinkedList<>();
+        String timeAtSuccess = "";
         // Display info to user.
         while(opModeIsActive()) {
 
@@ -108,6 +126,8 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
                     shooter.setVelocity(shooterVelocityRPM * SHOOTER_TICKS_PER_REV / 60.0);
                 }
                 runtime.reset();
+                rpmSamples.clear();
+                timeAtSuccess = "";
             }
 
 
@@ -149,10 +169,29 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
                 isPIDReady = true;
             }
 
+            double fValue = getFPressed();
+            if (abs(fValue) > 0.1) {NEW_F += fValue;}
 
             // Calculate actual RPM from DcMotorEx getVelocity() (returns ticks/sec)
             double actualRPM = shooter.getVelocity() * 60.0 / SHOOTER_TICKS_PER_REV;
 
+            double currentTime = runtime.seconds();
+            rpmSamples.add(new RpmSample(currentTime, actualRPM));
+            RpmSample head = rpmSamples.peek();
+            while (head != null && (currentTime - head.timestamp) > 0.2) {
+                rpmSamples.poll();
+                head = rpmSamples.peek();
+            }
+
+            double sumRPM = 0;
+            for (RpmSample sample : rpmSamples) {
+                sumRPM += sample.rpm;
+            }
+            double movingAverageRPM = rpmSamples.isEmpty() ? actualRPM : (sumRPM / rpmSamples.size());
+
+            if (shooter.getPower() > 0.0 && abs(movingAverageRPM - shooterVelocityRPM) <= 50.0 && timeAtSuccess.isEmpty()) {
+                timeAtSuccess = String.format(Locale.US, "%.2f s", currentTime);
+            }
 
             telemetry.addData("Runtime (sec)", "%.01f", runtime.seconds());
             telemetry.addData("P,I,D,F      (RAW) : ", "%.04f, %.04f, %.04f, %.04f",
@@ -164,13 +203,13 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
 
             telemetry.addData("shooter_RPM_setting", "%.0f RPM", shooterVelocityRPM);
             telemetry.addData("shooter_RPM_actual", "%.0f RPM", actualRPM);
+            telemetry.addData("shooter_RPM_moving_avg", "%.0f RPM", movingAverageRPM);
+            telemetry.addData("time to RPM", timeAtSuccess);
             telemetry.addData("shooter.getVelocity()", "%.1f ticks/s", shooter.getVelocity());
             telemetry.addData("shooter.getPower()", "%.2f", shooter.getPower());
             telemetry.addData("shooter.getCurrentPosition()", "%d", shooter.getCurrentPosition());
 
             telemetry.update();
-
-
 
             if (forcePIDToUpdate() && isPIDReady) {
                 // change coefficients
@@ -181,6 +220,6 @@ public class ConfigurationPIDTune_2_32885 extends LinearOpMode {
                 pidfModified = motorControllerEx.getPIDFCoefficients(motorIndex, DcMotor.RunMode.RUN_USING_ENCODER);
                 isPIDReady = false;
             }
-            }
         }
     }
+}
