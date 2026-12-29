@@ -3,7 +3,7 @@ maxV at 1.0 WITHOUT_ENCODER is required to compute F in the REV PID-F procedure.
 This is the first step in PIDF tuning.
  */
 
-package org.firstinspires.ftc.teamcode.configuration;
+package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
