@@ -19,7 +19,7 @@ import java.util.Queue;
 
 /**
  * Created by Tom on 9/26/17.  Updated 9/24/2021 for PIDF.
- * Updated 12/24/2026 for 32885.
+ * Updated 12/24/2026 & 12/28/2026 for 32885.
  * This assumes that you are using a REV Robotics Control Hub or REV Robotics Expansion Hub
  * as your DC motor controller.  This OpMode uses the extended/enhanced
  * PIDF-related functions of the DcMotorControllerEx class.
