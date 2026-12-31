@@ -255,16 +255,19 @@ public class ConceptAprilTagLocalization extends LinearOpMode {
             // source: https://crocodocs.crimsoncrocs.org/docs/sensors-and-vision/visionportal/apriltag-detection
 
             if (detection instanceof AprilTagSingleDetection) {
-                telemetry.addLine("SINGLE DETECTION****THIS IS A PROBLEM");
+                telemetry.addLine("WARNING: AprilTagSingle DETECTION ONLY. No cluster detected.");
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 telemetry.addData("Single tag ID", single.id);
                 if (single.metadata != null) {
                     telemetry.addData("Tag name", single.metadata.name);
                 }
             } else if (detection instanceof AprilTagClusterDetection) {
+                telemetry.addLine("SUCCESS: AprilTagClusterDetection");
+
                 AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
                 telemetry.addData("Cluster", cluster.metadata.name);
                 telemetry.addData("Visible cluster", "%d%%", cluster.percentClusterFound);
+
             }
             if (detection.ftcPose != null) {
                 telemetry.addData("XYZ (in)", "%.1f, %.1f, %.1f",

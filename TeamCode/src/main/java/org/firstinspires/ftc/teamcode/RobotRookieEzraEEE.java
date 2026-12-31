@@ -17,7 +17,7 @@ public class RobotRookieEzraEEE extends LinearOpMode {
     DcMotor leftWheel;
     DcMotor rightWheel;
     CRServo Arm;
-    DcMotorEx Intake;
+    DcMotor Intake;
     CRServo Blocker;
     DcMotorEx bigShooter;
     double forward;
@@ -36,7 +36,7 @@ public class RobotRookieEzraEEE extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         leftWheel = hardwareMap.get(DcMotor.class, "lwheel");
         rightWheel = hardwareMap.get(DcMotor.class, "rwheel");
-        Intake = (DcMotorEx) hardwareMap.get(DcMotor.class, "intake");
+        Intake = hardwareMap.get(DcMotor.class, "intake");
         Blocker = hardwareMap.get(CRServo.class, "blocker");
         bigShooter = (DcMotorEx) hardwareMap.get(DcMotor.class, "shooter");
         Arm = hardwareMap.get(CRServo.class, "arm");
@@ -154,8 +154,6 @@ public class RobotRookieEzraEEE extends LinearOpMode {
             telemetry.addLine();
             telemetry.addData("Shooter RPM", "%.0f", bigShooter.getVelocity() * 60 / 28);
             telemetry.update();
-
-
         }
     }
 }
