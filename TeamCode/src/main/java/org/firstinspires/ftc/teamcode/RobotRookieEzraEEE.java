@@ -1,11 +1,14 @@
 package org.firstinspires.ftc.teamcode;
 
 
+import static java.lang.Math.abs;
+
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.util.Range;
 
 
 @TeleOp(group = "rookies test", name = "Ezra!!!")
@@ -30,6 +33,8 @@ public class RobotRookieEzraEEE extends LinearOpMode {
     double Rmotor2;
     double shootSpeed;
     boolean pressedBumper;
+
+    double DUNBARflowerIntakePower = 0.0;
 
 
     @Override
@@ -101,21 +106,35 @@ public class RobotRookieEzraEEE extends LinearOpMode {
             }
 
 
+//            if (gamepad1.b) {
+//                Arm.setPower(-0.7);
+//            }
+//            else if (gamepad1.y) {
+//                Arm.setPower(0.7);
+//            }
+//            else {
+//                Arm.setPower(0.0);
+//            }
+
+            double DUNBARoldDFIP = DUNBARflowerIntakePower;
+
             if (gamepad1.b) {
-                Arm.setPower(-0.5);
+                DUNBARflowerIntakePower -= 0.001;
             }
             else if (gamepad1.y) {
-                Arm.setPower(0.5);
-            }
-            else {
-                Arm.setPower(0.0);
+                DUNBARflowerIntakePower += 0.001;
             }
 
+            DUNBARflowerIntakePower = Range.clip(DUNBARflowerIntakePower, -1.0, 1.0);
+            if (DUNBARoldDFIP != DUNBARflowerIntakePower) {
+                Arm.setPower(DUNBARflowerIntakePower);
+            }
 
             if (gamepad1.a) {
                 Intake.setPower(1.0);
-            }
-            else {
+            } else if (gamepad1.b) {
+                Intake.setPower(-0.5);
+            } else {
                 Intake.setPower(0.0);
             }
 
@@ -153,7 +172,9 @@ public class RobotRookieEzraEEE extends LinearOpMode {
             telemetry.addData("Shooter Velocity", bigShooter.getVelocity());
             telemetry.addLine();
             telemetry.addData("Shooter RPM", "%.0f", bigShooter.getVelocity() * 60 / 28);
+            telemetry.addData("DUNBARflowerIntakePower", "%.2f", DUNBARflowerIntakePower);
             telemetry.update();
+
         }
     }
 }
